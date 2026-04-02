@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>K-Path v3.2</title>
+<link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@600;800&family=Black+Han+Sans&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{--blue:#0081C8;--red:#EE334E;--purple:#9A66E4;--yellow:#FCB131;--black:#081C15;--white:#FFFFFF;--green:#1B4332;}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0;}
+html,body{width:100%;height:100dvh;background:var(--black);font-family:'Pretendard',sans-serif;overflow:hidden;}
+.app-container{width:100%;height:100%;position:relative;}
+.page{position:absolute;inset:0;display:none;flex-direction:column;background:var(--black);z-index:10;}
+.page.active{display:flex;z-index:20;}
+.header-bar{height:60px;width:100%;display:flex;align-items:center;justify-content:space-between;padding:0 20px;z-index:1100;background:rgba(8,28,21,.75);backdrop-filter:blur(10px);color:white;flex-shrink:0;}
+.header-title{font-family:'Black Han Sans',sans-serif;font-size:1.5rem;color:var(--yellow);}
+.hdr-icon{font-size:1.5rem;cursor:pointer;padding:4px;}
+
+/* 홈 */
+#homePage{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;height:100%;position:relative;}
+.oly-item{display:flex;flex-direction:column;justify-content:center;align-items:center;cursor:pointer;transition:filter .15s;user-select:none;}
+.oly-item:active{filter:brightness(.82);}
+.oi-1{background:var(--blue);}.oi-2{background:var(--red);}.oi-3{background:var(--purple);}.oi-4{background:var(--yellow);}
+.oi-emoji{font-size:4.5rem;margin-bottom:6px;pointer-events:none;}
+.oi-label{font-size:1.4rem;font-weight:800;color:white;pointer-events:none;}
+.central-stats{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:150px;height:150px;background:var(--green);border:5px solid white;border-radius:50%;display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:50;box-shadow:0 0 25px rgba(0,0,0,.8);pointer-events:none;gap:2px;}
+.cs-weather{font-size:.72rem;color:var(--yellow);font-weight:800;}
+.cs-user{font-size:.7rem;color:var(--yellow);font-weight:800;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cs-dist{font-size:1.7rem;font-weight:900;color:white;line-height:1;}
+.cs-count{font-size:.75rem;color:#ddd;}
+
+/* 지도 */
+#mapPage{height:100%;display:flex;flex-direction:column;}
+#mapView{flex-grow:1;width:100%;position:relative;background:#222;min-height:0;}
+#mainMap{width:100%;height:100%;position:absolute;}
+#bgBanner{display:none;position:absolute;top:0;left:0;right:0;z-index:2000;background:rgba(0,129,200,.92);color:white;font-size:.85rem;font-weight:800;text-align:center;padding:8px 12px;}
+#bgBanner.show{display:block;}
+.map-stats{position:absolute;top:10px;left:0;right:0;z-index:1000;display:grid;grid-template-columns:repeat(4,1fr);pointer-events:none;}
+.stat-item{text-align:center;}
+.stat-label{font-size:.75rem;font-weight:900;text-shadow:1px 1px 3px rgba(255,255,255,.9),0 0 8px white;color:#000;}
+.stat-v{font-weight:900;font-size:1.25rem;color:#000;text-shadow:1px 1px 3px rgba(255,255,255,.9),0 0 8px white;}
+.map-type-container{position:absolute;top:75px;right:15px;z-index:1000;display:flex;flex-direction:column;align-items:flex-end;}
+.map-icon-btn{width:45px;height:45px;background:white;border-radius:50%;display:flex;justify-content:center;align-items:center;font-size:1.4rem;box-shadow:0 2px 10px rgba(0,0,0,.3);cursor:pointer;}
+.map-type-menu{display:none;margin-top:8px;background:white;border-radius:12px;padding:5px;box-shadow:0 4px 15px rgba(0,0,0,.3);min-width:110px;}
+.map-type-menu.show{display:block;}
+.m-type-opt{padding:10px 15px;font-size:.9rem;font-weight:800;color:#333;cursor:pointer;border-radius:8px;}
+.m-type-opt.active{background:var(--blue);color:white;}
+.map-controls{background:white;padding:16px 20px 30px;z-index:1001;flex-shrink:0;}
+.btn-main{width:100%;padding:18px;border-radius:15px;border:none;font-size:1.4rem;font-weight:800;color:white;background:var(--blue);cursor:pointer;}
+.btn-icon-group{display:none;justify-content:center;gap:40px;}
+.icon-btn{width:65px;height:65px;border-radius:50%;border:none;font-size:1.7rem;color:white;display:flex;justify-content:center;align-items:center;cursor:pointer;}
+.save-menu-group{display:none;flex-wrap:wrap;gap:10px;width:100%;}
+.btn-save-opt{flex:1;min-width:45%;padding:14px;border-radius:12px;border:none;font-weight:800;color:white;cursor:pointer;font-size:1rem;}
+.map-btn{position:absolute;width:50px;height:50px;background:white;border-radius:50%;display:flex;justify-content:center;align-items:center;font-size:1.5rem;z-index:1000;box-shadow:0 3px 10px rgba(0,0,0,.2);cursor:pointer;}
+#btnMyLocation{bottom:15px;right:15px;color:var(--blue);}
+#btnCamera{bottom:15px;left:15px;overflow:hidden;}
+
+/* 기록 상세 화면 */
+#detailPage{height:100%;display:flex;flex-direction:column;}
+#detailMapView{flex-grow:1;width:100%;position:relative;background:#222;min-height:0;}
+#detailMap{width:100%;height:100%;position:absolute;}
+.detail-info{background:white;padding:16px 20px 30px;flex-shrink:0;}
+.detail-stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px;}
+.detail-stat{background:#f8f8f8;border-radius:10px;padding:10px 6px;text-align:center;}
+.detail-stat-val{font-size:1.1rem;font-weight:900;color:var(--blue);}
+.detail-stat-lbl{font-size:.68rem;color:#888;margin-top:3px;}
+
+/* 모달 */
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:3000;align-items:center;justify-content:center;}
+.modal.open{display:flex;}
+.modal-content{background:white;padding:25px;border-radius:25px;width:92%;max-height:85vh;overflow-y:auto;color:#333;}
+.modal-btn{width:100%;padding:14px;border-radius:12px;border:none;font-weight:800;cursor:pointer;margin-top:8px;font-size:1rem;}
+.set-item{margin-bottom:16px;border-bottom:1px solid #f0f0f0;padding-bottom:14px;}
+.set-item label{font-weight:800;font-size:.88rem;color:#555;display:block;margin-bottom:7px;}
+.set-select{width:100%;padding:10px;border-radius:8px;border:2px solid #ddd;font-size:1rem;font-family:inherit;}
+
+/* 사용자 */
+.user-avatar-preview{font-size:3.5rem;text-align:center;margin:6px 0;}
+.user-input{width:100%;padding:12px;border-radius:12px;border:2px solid #ddd;font-size:1rem;font-family:inherit;font-weight:600;margin-bottom:8px;outline:none;text-align:center;}
+.user-input:focus{border-color:var(--blue);}
+.avatar-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 10px;}
+.avatar-opt{font-size:1.9rem;padding:7px;border-radius:10px;border:2px solid #eee;cursor:pointer;background:white;transition:all .15s;}
+.avatar-opt.sel{border-color:var(--blue);background:#e8f4ff;}
+.body-inputs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px;}
+.body-input{padding:11px 8px;border-radius:10px;border:2px solid #ddd;font-size:.95rem;font-family:inherit;font-weight:600;text-align:center;outline:none;width:100%;}
+.body-input:focus{border-color:var(--blue);}
+.body-input-label{font-size:.72rem;color:#888;text-align:center;margin-top:2px;}
+.user-list{margin-top:6px;}
+.user-item{display:flex;align-items:center;gap:10px;padding:11px;border-radius:12px;border:2px solid #eee;margin-bottom:8px;cursor:pointer;transition:border-color .15s;}
+.user-item.cur{border-color:var(--blue);background:#f0f8ff;}
+.ui-avatar{font-size:2rem;flex-shrink:0;}
+.ui-info{flex:1;}
+.ui-name{font-weight:800;font-size:.95rem;}
+.ui-stat{font-size:.75rem;color:#888;margin-top:2px;}
+.ui-del{color:#ccc;font-size:1rem;padding:6px 10px;cursor:pointer;flex-shrink:0;}
+
+/* 기록 */
+.hist-filter{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;}
+.filter-btn{padding:5px 12px;border-radius:20px;border:2px solid #ddd;font-size:.82rem;font-weight:800;cursor:pointer;background:white;color:#555;}
+.filter-btn.active{background:var(--blue);color:white;border-color:var(--blue);}
+.hist-item{border-bottom:1px solid #f0f0f0;padding:12px 0;cursor:pointer;}
+.hist-item:active{background:#f9f9f9;}
+.hist-row1{display:flex;justify-content:space-between;align-items:center;}
+.hist-badge{display:inline-block;padding:3px 10px;border-radius:8px;font-size:.75rem;font-weight:800;color:white;}
+.hist-dist{font-size:1.1rem;font-weight:900;color:#333;}
+.hist-row2{display:flex;gap:10px;margin-top:5px;font-size:.78rem;color:#888;flex-wrap:wrap;}
+.hist-arrow{color:#bbb;font-size:1rem;}
+.hist-empty{text-align:center;color:#aaa;padding:30px 0;font-size:.95rem;}
+
+/* 확인 */
+#confirmModal .modal-content{text-align:center;}
+#confirmModal p{font-size:.92rem;color:#555;line-height:1.6;margin:8px 0 14px;}
+.confirm-btns{display:flex;gap:10px;}
+.confirm-btns .modal-btn{margin-top:0;flex:1;}
+
+/* 완료 요약 */
+#summaryModal .modal-content{text-align:center;}
+.summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0;}
+.summary-card{background:#f8f8f8;border-radius:14px;padding:14px 8px;}
+.summary-val{font-size:1.5rem;font-weight:900;color:var(--blue);line-height:1;}
+.summary-label{font-size:.72rem;color:#888;margin-top:4px;}
+.summary-act{display:inline-block;padding:5px 16px;border-radius:20px;font-weight:800;color:white;font-size:.95rem;margin-bottom:8px;}
+</style>
+</head>
+<body>
+<div class="app-container">
+
+<!-- 홈 -->
+<div id="homePage" class="page active">
+  <div class="header-bar" style="position:absolute;background:transparent;z-index:100;">
+    <div class="header-title">K-Path</div>
+    <div style="display:flex;gap:16px;">
+      <span class="hdr-icon" onclick="ModuleUser.openModal()">👤</span>
+      <span class="hdr-icon" onclick="ModuleUI.openHistory()">📜</span>
+      <span class="hdr-icon" onclick="ModuleUI.openSet()">⚙️</span>
+    </div>
+  </div>
+  <div class="oly-item oi-1" onclick="ModuleUI.goMap('walking')"><div class="oi-emoji">🚶‍♂️</div><div class="oi-label" id="lang-walking">걷기</div></div>
+  <div class="oly-item oi-2" onclick="ModuleUI.goMap('hiking')"><div class="oi-emoji">🏔️</div><div class="oi-label" id="lang-hiking">등산</div></div>
+  <div class="oly-item oi-3" onclick="ModuleUI.goMap('cycling')"><div class="oi-emoji">🚴</div><div class="oi-label" id="lang-cycling">자전거</div></div>
+  <div class="oly-item oi-4" onclick="ModuleUI.goMap('running')"><div class="oi-emoji">🏃‍♂️</div><div class="oi-label" id="lang-running">달리기</div></div>
+  <div class="central-stats">
+    <div class="cs-weather" id="hW">🌡️ --°</div>
+    <div class="cs-user" id="csUser">게스트</div>
+    <div class="cs-dist" id="hD">0.0km</div>
+    <div class="cs-count" id="hC">활동 0회</div>
+  </div>
+</div>
+
+<!-- 지도(운동) -->
+<div id="mapPage" class="page">
+  <div class="header-bar">
+    <div id="mapTitle" class="header-title">K-Path</div>
+    <span class="hdr-icon" onclick="ModuleUI.goHome()">🏠</span>
+  </div>
+  <div id="mapView">
+    <div id="mainMap"></div>
+    <div id="bgBanner">📍 백그라운드 추적 중 — GPS 계속 기록됩니다</div>
+    <div class="map-stats">
+      <div class="stat-item"><div class="stat-label" id="lang-dist">거리</div><div id="sD" class="stat-v">0.00</div></div>
+      <div class="stat-item"><div class="stat-label" id="lang-time">시간</div><div id="sT" class="stat-v">00:00</div></div>
+      <div class="stat-item"><div class="stat-label" id="lang-alt">고도</div><div id="sA" class="stat-v">0m</div></div>
+      <div class="stat-item"><div class="stat-label" id="lang-speed">속도</div><div id="sS" class="stat-v">0.0</div></div>
+    </div>
+    <div class="map-type-container">
+      <div class="map-icon-btn" onclick="ModuleMap.toggleMenu()">🗺️</div>
+      <div id="mapTypeMenu" class="map-type-menu">
+        <div id="optOsm" class="m-type-opt active" onclick="ModuleMap.setType('osm')">일반지도</div>
+        <div id="optSat" class="m-type-opt" onclick="ModuleMap.setType('sat')">위성지도</div>
+        <div id="optTopo" class="m-type-opt" onclick="ModuleMap.setType('topo')">지형지도</div>
+      </div>
+    </div>
+    <div id="btnMyLocation" class="map-btn" onclick="ModuleMap.center()">🎯</div>
+    <div id="btnCamera" class="map-btn">📷<input type="file" accept="image/*" capture="environment" style="position:absolute;opacity:0;width:100%;height:100%;top:0;left:0;cursor:pointer;"></div>
+  </div>
+  <div class="map-controls">
+    <button id="stBtn" class="btn-main" onclick="ModuleTracker.start()">운동 시작</button>
+    <div id="activeBtns" class="btn-icon-group">
+      <button id="paBtn" class="icon-btn" style="background:var(--yellow);" onclick="ModuleTracker.pause()">⏸️</button>
+      <button id="reBtn" class="icon-btn" style="display:none;background:var(--blue);" onclick="ModuleTracker.resume()">▶️</button>
+      <button class="icon-btn" style="background:var(--red);" onclick="ModuleTracker.stop()">⏹️</button>
+    </div>
+    <div id="saveMenu" class="save-menu-group">
+      <button onclick="ModuleTracker.exportFile('gpx')" class="btn-save-opt" style="background:var(--green);">📥 GPX</button>
+      <button onclick="ModuleTracker.exportFile('csv')" class="btn-save-opt" style="background:var(--blue);">📥 CSV</button>
+      <button onclick="ModuleUI.goHome()" class="btn-save-opt" style="background:#eee;color:#333;flex-basis:100%;">🏠 홈으로</button>
+    </div>
+  </div>
+</div>
+
+<!-- 기록 상세 화면 -->
+<div id="detailPage" class="page">
+  <div class="header-bar">
+    <div id="detailTitle" class="header-title">상세 기록</div>
+    <span class="hdr-icon" onclick="ModuleUI.showPage('historyModalPage')">← 목록</span>
+  </div>
+  <div id="detailMapView"><div id="detailMap"></div></div>
+  <div class="detail-info">
+    <div class="detail-stats-grid">
+      <div class="detail-stat"><div class="detail-stat-val" id="dtDist">-</div><div class="detail-stat-lbl">거리(km)</div></div>
+      <div class="detail-stat"><div class="detail-stat-val" id="dtTime">-</div><div class="detail-stat-lbl">시간</div></div>
+      <div class="detail-stat"><div class="detail-stat-val" id="dtCal">-</div><div class="detail-stat-lbl">칼로리</div></div>
+      <div class="detail-stat"><div class="detail-stat-val" id="dtSpeed">-</div><div class="detail-stat-lbl">속도(km/h)</div></div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button id="dtGpxBtn" onclick="ModuleUI.exportDetail('gpx')" class="btn-save-opt" style="background:var(--green);flex:1;">📥 GPX</button>
+      <button id="dtCsvBtn" onclick="ModuleUI.exportDetail('csv')" class="btn-save-opt" style="background:var(--blue);flex:1;">📥 CSV</button>
+    </div>
+  </div>
+</div>
+
+</div><!-- /app-container -->
+
+<!-- 사용자 모달 -->
+<div id="userModal" class="modal">
+  <div class="modal-content">
+    <h3 style="margin-bottom:12px;text-align:center;">👤 사용자 관리</h3>
+    <div class="user-avatar-preview" id="avatarPreview">🧑</div>
+    <div class="avatar-grid" id="avatarGrid"></div>
+    <input class="user-input" id="userNameInput" placeholder="이름 (최대 12자)" maxlength="12">
+    <div class="body-inputs">
+      <div>
+        <input class="body-input" id="userAgeInput" placeholder="나이" type="number" min="5" max="100">
+        <div class="body-input-label">나이 (세)</div>
+      </div>
+      <div>
+        <input class="body-input" id="userHeightInput" placeholder="키" type="number" min="100" max="250">
+        <div class="body-input-label">키 (cm)</div>
+      </div>
+      <div>
+        <input class="body-input" id="userWeightInput" placeholder="체중" type="number" min="30" max="200">
+        <div class="body-input-label">체중 (kg)</div>
+      </div>
+    </div>
+    <button class="modal-btn" style="background:var(--blue);color:white;" onclick="ModuleUser.register()">✅ 등록하기</button>
+    <hr style="margin:14px 0;border-color:#f0f0f0;">
+    <div style="font-size:.82rem;font-weight:800;color:#999;margin-bottom:8px;">등록된 사용자</div>
+    <div class="user-list" id="userList"></div>
+    <button class="modal-btn" style="background:#f0f0f0;color:#333;" onclick="closeModal('userModal')">닫기</button>
+  </div>
+</div>
+
+<!-- 설정 모달 -->
+<div id="setModal" class="modal">
+  <div class="modal-content">
+    <h3 style="margin-bottom:16px;">⚙️ 설정</h3>
+    <div class="set-item">
+      <label>🌐 언어 (Language)</label>
+      <select id="langSelect" class="set-select" onchange="ModuleLang.change(this.value)">
+        <option value="ko">한국어</option>
+        <option value="en">English</option>
+      </select>
+    </div>
+    <div class="set-item">
+      <label>🔊 음성 안내</label>
+      <select id="voiceSelect" class="set-select">
+        <option value="on">켜기</option>
+        <option value="off">끄기</option>
+      </select>
+    </div>
+    <div class="set-item" style="border:none;">
+      <label>📍 GPS 정확도</label>
+      <select id="gpsSelect" class="set-select">
+        <option value="high">고정밀 (배터리 소모 많음)</option>
+        <option value="low">절전 (배터리 절약)</option>
+      </select>
+    </div>
+    <button class="modal-btn" style="background:var(--green);color:white;" onclick="ModuleUI.saveSet()">💾 저장</button>
+    <button class="modal-btn" style="background:#f0f0f0;color:#333;" onclick="closeModal('setModal')">닫기</button>
+  </div>
+</div>
+
+<!-- 기록 모달 -->
+<div id="historyModal" class="modal">
+  <div class="modal-content">
+    <h3 style="margin-bottom:10px;">📜 운동 기록 <span id="histUserName" style="font-size:.82rem;color:#aaa;"></span></h3>
+    <div class="hist-filter" id="histFilter">
+      <button class="filter-btn active" data-act="all" onclick="ModuleUI.filterHistory('all',this)">전체</button>
+      <button class="filter-btn" data-act="walking" onclick="ModuleUI.filterHistory('walking',this)">걷기</button>
+      <button class="filter-btn" data-act="hiking" onclick="ModuleUI.filterHistory('hiking',this)">등산</button>
+      <button class="filter-btn" data-act="cycling" onclick="ModuleUI.filterHistory('cycling',this)">자전거</button>
+      <button class="filter-btn" data-act="running" onclick="ModuleUI.filterHistory('running',this)">달리기</button>
+    </div>
+    <div id="historyList"></div>
+    <button class="modal-btn" style="background:#f0f0f0;color:#333;" onclick="closeModal('historyModal')">닫기</button>
+  </div>
+</div>
+
+<!-- 홈 확인 모달 -->
+<div id="confirmModal" class="modal">
+  <div class="modal-content">
+    <div style="font-size:2.5rem;text-align:center;">⚠️</div>
+    <h3 style="margin:8px 0 0;text-align:center;">운동 중입니다</h3>
+    <p>홈으로 이동하면 현재 운동 기록이 저장되지 않습니다. 계속할까요?</p>
+    <div class="confirm-btns">
+      <button class="modal-btn" style="background:#f0f0f0;color:#333;" onclick="closeModal('confirmModal')">계속 운동</button>
+      <button class="modal-btn" style="background:var(--red);color:white;" onclick="ModuleUI._forceGoHome()">홈으로</button>
+    </div>
+  </div>
+</div>
+
+<!-- 완료 요약 모달 -->
+<div id="summaryModal" class="modal">
+  <div class="modal-content">
+    <div style="font-size:2rem;text-align:center;">🏁</div>
+    <h3 style="margin:8px 0 4px;text-align:center;">운동 완료!</h3>
+    <div style="text-align:center;"><span id="summaryActBadge" class="summary-act"></span></div>
+    <div class="summary-grid">
+      <div class="summary-card"><div class="summary-val" id="sumDist">-</div><div class="summary-label">거리 (km)</div></div>
+      <div class="summary-card"><div class="summary-val" id="sumTime">-</div><div class="summary-label">운동 시간</div></div>
+      <div class="summary-card"><div class="summary-val" id="sumCal">-</div><div class="summary-label">칼로리 (kcal)</div></div>
+      <div class="summary-card"><div class="summary-val" id="sumSpeed">-</div><div class="summary-label">평균속도 (km/h)</div></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:6px;">
+      <button onclick="ModuleTracker.exportFile('gpx')" class="btn-save-opt" style="background:var(--green);">📥 GPX</button>
+      <button onclick="ModuleTracker.exportFile('csv')" class="btn-save-opt" style="background:var(--blue);">📥 CSV</button>
+    </div>
+    <button class="modal-btn" style="background:#f0f0f0;color:#333;" onclick="closeModal('summaryModal');ModuleUI._forceGoHome();">🏠 홈으로</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
+
+/* ── 상수 ── */
+const BADGE  = {walking:'#0081C8',hiking:'#EE334E',cycling:'#9A66E4',running:'#FCB131'};
+const LABEL  = {walking:'걷기',hiking:'등산',cycling:'자전거',running:'달리기'};
+const MET    = {walking:3.5,hiking:6.0,cycling:8.0,running:9.8};
+const AVATARS= ['🧑','👩','👨','🧒','👧','👦','🧓','👴','👵','🧑‍🦱','🧑‍🦰','🧑‍🦳'];
+
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+function openModal(id){document.getElementById(id).classList.add('open');}
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+/* ══ ModuleUser ══ */
+const ModuleUser={
+  cur:null,
+
+  init(){
+    const grid=document.getElementById('avatarGrid');
+    AVATARS.forEach((a,i)=>{
+      const b=document.createElement('button');
+      b.className='avatar-opt'+(i===0?' sel':'');
+      b.textContent=a;
+      b.onclick=()=>{
+        document.querySelectorAll('.avatar-opt').forEach(x=>x.classList.remove('sel'));
+        b.classList.add('sel');
+        document.getElementById('avatarPreview').textContent=a;
+      };
+      grid.appendChild(b);
+    });
+    const lastId=localStorage.getItem('k_lastUser');
+    if(lastId){const u=this.getUsers().find(u=>u.id===lastId);if(u)this.cur=u;}
+    this.refreshUI();
+  },
+
+  getUsers(){return JSON.parse(localStorage.getItem('k_users')||'[]');},
+  saveUsers(u){localStorage.setItem('k_users',JSON.stringify(u));},
+  recKey(id){return 'k_rec_'+(id||'guest');},
+  ptsKey(id,recId){return this.recKey(id)+'_pts_'+recId;},
+
+  getRecords(id){
+    return JSON.parse(localStorage.getItem(this.recKey(id||(this.cur?this.cur.id:'guest')))||'[]');
+  },
+
+  pushRecord(rec){
+    const uid=this.cur?this.cur.id:'guest';
+    const key=this.recKey(uid);
+    const arr=JSON.parse(localStorage.getItem(key)||'[]');
+    // pts 별도 저장
+    if(rec.pts&&rec.pts.length){
+      try{localStorage.setItem(this.ptsKey(uid,rec.id),JSON.stringify(rec.pts));}catch(e){}
+    }
+    const {pts,...recNoPts}=rec;
+    arr.push(recNoPts);
+    localStorage.setItem(key,JSON.stringify(arr));
+  },
+
+  getPts(recId){
+    const uid=this.cur?this.cur.id:'guest';
+    try{return JSON.parse(localStorage.getItem(this.ptsKey(uid,recId))||'[]');}catch(e){return [];}
+  },
+
+  register(){
+    const name=document.getElementById('userNameInput').value.trim();
+    if(!name){alert('이름을 입력해주세요');return;}
+    const avatar=document.querySelector('.avatar-opt.sel')?.textContent||'🧑';
+    const age   =parseInt(document.getElementById('userAgeInput').value)||0;
+    const height=parseFloat(document.getElementById('userHeightInput').value)||0;
+    const weight=parseFloat(document.getElementById('userWeightInput').value)||65;
+    const u={id:'u_'+Date.now(),name,avatar,age,height,weight,createdAt:new Date().toLocaleDateString('ko-KR')};
+    const users=this.getUsers();users.push(u);this.saveUsers(users);
+    this.cur=u;localStorage.setItem('k_lastUser',u.id);
+    document.getElementById('userNameInput').value='';
+    document.getElementById('userAgeInput').value='';
+    document.getElementById('userHeightInput').value='';
+    document.getElementById('userWeightInput').value='';
+    this.renderList();this.refreshUI();
+    alert(`${avatar} ${name} 님 등록 완료!`);
+  },
+
+  refreshUI(){
+    const recs=this.getRecords();
+    const dist=recs.reduce((s,r)=>s+parseFloat(r.dist||0),0).toFixed(1);
+    document.getElementById('hD').innerText=dist+'km';
+    document.getElementById('hC').innerText=`활동 ${recs.length}회`;
+    document.getElementById('csUser').innerText=this.cur?this.cur.avatar+' '+this.cur.name:'게스트';
+  },
+
+  openModal(){this.renderList();openModal('userModal');},
+
+  renderList(){
+    const users=this.getUsers();
+    const el=document.getElementById('userList');
+    if(!users.length){el.innerHTML='<p class="hist-empty">등록된 사용자 없음</p>';return;}
+    el.innerHTML=users.map(u=>{
+      const recs=this.getRecords(u.id);
+      const dist=recs.reduce((s,r)=>s+parseFloat(r.dist||0),0).toFixed(1);
+      const isCur=this.cur?.id===u.id;
+      const bmi=u.height&&u.weight?(u.weight/((u.height/100)**2)).toFixed(1):'';
+      return `<div class="user-item${isCur?' cur':''}" onclick="ModuleUser.select('${u.id}')">
+        <div class="ui-avatar">${u.avatar}</div>
+        <div class="ui-info">
+          <div class="ui-name">${u.name}${isCur?' ✓':''}</div>
+          <div class="ui-stat">${u.age?u.age+'세 · ':''}${u.height?u.height+'cm · ':''}${u.weight}kg${bmi?' · BMI '+bmi:''}</div>
+          <div class="ui-stat">총 ${dist}km · ${recs.length}회 · ${u.createdAt}</div>
+        </div>
+        <div class="ui-del" onclick="event.stopPropagation();ModuleUser.del('${u.id}')">🗑</div>
+      </div>`;
+    }).join('');
+  },
+
+  select(id){
+    const u=this.getUsers().find(u=>u.id===id);
+    if(!u)return;
+    this.cur=u;localStorage.setItem('k_lastUser',u.id);
+    this.refreshUI();this.renderList();closeModal('userModal');
+  },
+
+  del(id){
+    if(!confirm('이 사용자의 모든 기록을 삭제합니다. 계속할까요?'))return;
+    const recs=this.getRecords(id);
+    recs.forEach(r=>localStorage.removeItem(this.ptsKey(id,r.id)));
+    localStorage.removeItem(this.recKey(id));
+    this.saveUsers(this.getUsers().filter(u=>u.id!==id));
+    if(this.cur?.id===id){this.cur=null;localStorage.removeItem('k_lastUser');}
+    this.refreshUI();this.renderList();
+  }
+};
+
+/* ══ ModuleLang ══ */
+const ModuleLang={
+  data:{
+    ko:{walking:'걷기',hiking:'등산',cycling:'자전거',running:'달리기',dist:'거리',time:'시간',alt:'고도',speed:'속도',start:'운동 시작',msg_1km:'1킬로미터! 경과 시간 '},
+    en:{walking:'Walk',hiking:'Hike',cycling:'Cycle',running:'Run',dist:'Dist',time:'Time',alt:'Alt',speed:'Speed',start:'Start',msg_1km:'1 km! Time: '}
+  },
+  cur:'ko',
+  init(){
+    this.cur=localStorage.getItem('k_lang')||'ko';
+    document.getElementById('langSelect').value=this.cur;
+    document.getElementById('voiceSelect').value=localStorage.getItem('k_voice')||'on';
+    document.getElementById('gpsSelect').value=localStorage.getItem('k_gps')||'high';
+    this.apply();
+  },
+  change(v){this.cur=v;localStorage.setItem('k_lang',v);this.apply();},
+  apply(){
+    const d=this.data[this.cur];
+    ['walking','hiking','cycling','running','dist','time','alt','speed'].forEach(k=>{
+      const el=document.getElementById('lang-'+k);if(el)el.innerText=d[k];
+    });
+    document.getElementById('stBtn').innerText=d.start;
+  }
+};
+
+/* ══ ModuleVoice ══ */
+const ModuleVoice={
+  last:0,
+  speak(txt){
+    if(localStorage.getItem('k_voice')==='off')return;
+    window.speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(txt);
+    u.lang=ModuleLang.cur==='ko'?'ko-KR':'en-US';
+    window.speechSynthesis.speak(u);
+  },
+  check(distM,timeStr){
+    const km=Math.floor(distM/1000);
+    if(km>0&&km>this.last){this.speak(ModuleLang.data[ModuleLang.cur].msg_1km+timeStr);this.last=km;}
+  }
+};
+
+/* ══ ModuleUI ══ */
+const ModuleUI={
+  act:'walking',
+  _allRecs:[],
+  _detailRec:null,
+  _detailMap:null,
+
+  init(){
+    ModuleLang.init();
+    ModuleUser.init();
+    this._setupBgTracking();
+    this.fetchWeather();
+  },
+
+  /* ✅ 백그라운드 추적 핵심:
+     visibilitychange + WakeLock + 포그라운드 복귀 시 버퍼 반영 */
+  _setupBgTracking(){
+    document.addEventListener('visibilitychange',()=>{
+      if(!ModuleTracker.isRunning)return;
+      if(document.hidden){
+        document.getElementById('bgBanner').classList.add('show');
+        // WakeLock 해제 (화면 꺼짐 허용, GPS는 계속)
+      } else {
+        document.getElementById('bgBanner').classList.remove('show');
+        // 포그라운드 복귀: 버퍼 포인트 지도에 반영
+        ModuleTracker.flushBgBuffer();
+        // 지도 크기 재계산
+        if(ModuleMap.m)ModuleMap.m.invalidateSize();
+      }
+    });
+  },
+
+  fetchWeather(){
+    navigator.geolocation.getCurrentPosition(async p=>{
+      try{
+        const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.coords.latitude}&longitude=${p.coords.longitude}&current=temperature_2m,weather_code&timezone=auto`);
+        const d=await r.json();
+        const t=Math.round(d.current.temperature_2m);
+        const wc=d.current.weather_code;
+        const icon=wc<=1?'☀️':wc<=3?'⛅':wc<=67?'🌧️':wc<=77?'❄️':'🌩️';
+        document.getElementById('hW').innerText=`${icon} ${t}°`;
+      }catch(e){}
+    },()=>{});
+  },
+
+  goMap(typeKey){
+    this.act=typeKey;
+    document.getElementById('mapTitle').innerText=ModuleLang.data[ModuleLang.cur][typeKey];
+    showPage('mapPage');
+    setTimeout(()=>{ModuleMap.init();ModuleMap.center();},150);
+  },
+
+  goHome(){
+    if(ModuleTracker.isRunning){openModal('confirmModal');return;}
+    this._forceGoHome();
+  },
+
+  _forceGoHome(){
+    closeModal('confirmModal');
+    if(ModuleTracker.isRunning||ModuleTracker.isPaused)ModuleTracker._cleanup();
+    document.getElementById('stBtn').style.display='block';
+    document.getElementById('activeBtns').style.display='none';
+    document.getElementById('saveMenu').style.display='none';
+    document.getElementById('sD').innerText='0.00';
+    document.getElementById('sT').innerText='00:00';
+    document.getElementById('sA').innerText='0m';
+    document.getElementById('sS').innerText='0.0';
+    document.getElementById('bgBanner').classList.remove('show');
+    showPage('homePage');
+    ModuleUser.refreshUI();
+  },
+
+  openSet(){openModal('setModal');},
+  saveSet(){
+    localStorage.setItem('k_lang',document.getElementById('langSelect').value);
+    localStorage.setItem('k_voice',document.getElementById('voiceSelect').value);
+    localStorage.setItem('k_gps',document.getElementById('gpsSelect').value);
+    ModuleLang.init();closeModal('setModal');
+  },
+
+  openHistory(){
+    this._allRecs=ModuleUser.getRecords().slice().reverse();
+    document.getElementById('histUserName').innerText=ModuleUser.cur?`(${ModuleUser.cur.avatar} ${ModuleUser.cur.name})`:'(게스트)';
+    this.renderHistory(this._allRecs);
+    document.querySelectorAll('.filter-btn').forEach(b=>b.classList.toggle('active',b.dataset.act==='all'));
+    openModal('historyModal');
+  },
+
+  filterHistory(act,btn){
+    document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const recs=act==='all'?this._allRecs:this._allRecs.filter(r=>r.activity===act);
+    this.renderHistory(recs);
+  },
+
+  renderHistory(recs){
+    if(!recs.length){document.getElementById('historyList').innerHTML='<p class="hist-empty">기록이 없습니다</p>';return;}
+    const totalDist=recs.reduce((s,r)=>s+parseFloat(r.dist||0),0).toFixed(1);
+    const totalCal=recs.reduce((s,r)=>s+(r.calories||0),0);
+    let html=`<div style="background:#f8f8f8;border-radius:12px;padding:11px 14px;margin-bottom:12px;display:flex;gap:0;">
+      <div style="flex:1;text-align:center;"><div style="font-size:1.15rem;font-weight:900;color:var(--blue);">${totalDist}</div><div style="font-size:.68rem;color:#999;">총km</div></div>
+      <div style="flex:1;text-align:center;"><div style="font-size:1.15rem;font-weight:900;color:var(--red);">${totalCal}</div><div style="font-size:.68rem;color:#999;">총kcal</div></div>
+      <div style="flex:1;text-align:center;"><div style="font-size:1.15rem;font-weight:900;color:var(--purple);">${recs.length}</div><div style="font-size:.68rem;color:#999;">횟수</div></div>
+    </div>`;
+    recs.forEach(r=>{
+      const color=BADGE[r.activity]||'#888';
+      const lbl=LABEL[r.activity]||r.activity||'-';
+      html+=`<div class="hist-item" onclick="ModuleUI.openDetail('${r.id}')">
+        <div class="hist-row1">
+          <span class="hist-badge" style="background:${color};">${lbl}</span>
+          <span style="display:flex;align-items:center;gap:8px;">
+            <span class="hist-dist">${r.dist}km</span>
+            <span class="hist-arrow">›</span>
+          </span>
+        </div>
+        <div class="hist-row2">
+          <span>📅 ${r.date}</span>
+          <span>⏱ ${r.duration||'-'}</span>
+          <span>🔥 ${r.calories||'-'}kcal</span>
+          <span>💨 ${r.avgSpeed||'-'}km/h</span>
+        </div>
+      </div>`;
+    });
+    document.getElementById('historyList').innerHTML=html;
+  },
+
+  /* ✅ 기록 상세 — 지도와 함께 보기 */
+  openDetail(recId){
+    const recs=ModuleUser.getRecords();
+    const rec=recs.find(r=>String(r.id)===String(recId));
+    if(!rec)return;
+    this._detailRec=rec;
+    closeModal('historyModal');
+
+    // 상세 페이지 정보 채우기
+    const color=BADGE[rec.activity]||'#888';
+    const lbl=LABEL[rec.activity]||rec.activity||'-';
+    document.getElementById('detailTitle').innerHTML=`<span style="color:${color};">${lbl}</span> ${rec.date}`;
+    document.getElementById('dtDist').innerText=rec.dist||'-';
+    document.getElementById('dtTime').innerText=rec.duration||'-';
+    document.getElementById('dtCal').innerText=rec.calories||'-';
+    document.getElementById('dtSpeed').innerText=rec.avgSpeed||'-';
+
+    showPage('detailPage');
+    setTimeout(()=>this._renderDetailMap(rec),200);
+  },
+
+  _renderDetailMap(rec){
+    const pts=ModuleUser.getPts(rec.id);
+
+    // 지도 초기화 또는 재사용
+    if(this._detailMap){
+      this._detailMap.remove();this._detailMap=null;
+    }
+    const center=pts.length?[pts[Math.floor(pts.length/2)].lat,pts[Math.floor(pts.length/2)].lng]:[37.56,126.97];
+    this._detailMap=L.map('detailMap',{zoomControl:false,attributionControl:false}).setView(center,15);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(this._detailMap);
+
+    if(pts.length){
+      const lls=pts.map(p=>[p.lat,p.lng]);
+      L.polyline(lls,{color:BADGE[rec.activity]||'#EE334E',weight:6,opacity:.9}).addTo(this._detailMap);
+      // 시작점
+      L.circleMarker(lls[0],{radius:8,color:'white',fillColor:'#22c55e',fillOpacity:1,weight:3})
+        .bindPopup('출발').addTo(this._detailMap);
+      // 종료점
+      L.circleMarker(lls[lls.length-1],{radius:8,color:'white',fillColor:'#EE334E',fillOpacity:1,weight:3})
+        .bindPopup('도착').addTo(this._detailMap);
+      // 경계에 맞게 줌
+      this._detailMap.fitBounds(L.polyline(lls).getBounds(),{padding:[20,20]});
+    } else {
+      // 경로 데이터 없음 안내
+      document.getElementById('detailMap').insertAdjacentHTML('afterbegin',
+        '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:999;background:rgba(255,255,255,.7);font-weight:800;color:#888;">경로 데이터 없음</div>');
+    }
+    setTimeout(()=>this._detailMap.invalidateSize(),300);
+  },
+
+  exportDetail(type){
+    if(!this._detailRec)return;
+    const pts=ModuleUser.getPts(this._detailRec.id);
+    ModuleTracker._doExport(type,pts,this._detailRec.date);
+  },
+
+  showPage(id){showPage(id);}
+};
+
+/* ══ ModuleMap (운동 지도) ══ */
+const ModuleMap={
+  m:null,l:null,mk:null,layers:{},
+  init(){
+    if(this.m){setTimeout(()=>this.m.invalidateSize(),200);return;}
+    this.m=L.map('mainMap',{zoomControl:false,attributionControl:false}).setView([37.56,126.97],15);
+    this.layers.osm =L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(this.m);
+    this.layers.sat =L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}');
+    this.layers.topo=L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png');
+    this.l =L.polyline([],{color:'#EE334E',weight:6,opacity:.9}).addTo(this.m);
+    this.mk=L.circleMarker([0,0],{radius:9,color:'white',fillColor:'#0081C8',fillOpacity:1,weight:3}).addTo(this.m);
+    setTimeout(()=>this.m.invalidateSize(),300);
+  },
+  reset(){if(this.l)this.l.setLatLngs([]);},
+  addPt(ll){if(this.l)this.l.addLatLng(ll);if(this.mk)this.mk.setLatLng(ll);},
+  toggleMenu(){document.getElementById('mapTypeMenu').classList.toggle('show');},
+  setType(t){
+    Object.values(this.layers).forEach(l=>{try{this.m.removeLayer(l);}catch(e){}});
+    this.layers[t].addTo(this.m);
+    document.querySelectorAll('.m-type-opt').forEach(el=>el.classList.remove('active'));
+    const ids={osm:'optOsm',sat:'optSat',topo:'optTopo'};
+    document.getElementById(ids[t]).classList.add('active');
+    this.toggleMenu();
+  },
+  center(){
+    navigator.geolocation.getCurrentPosition(p=>{
+      const ll=[p.coords.latitude,p.coords.longitude];
+      this.m.setView(ll,16);this.mk.setLatLng(ll);
+    },()=>{});
+  }
+};
+
+/* ══ ModuleTracker ══ */
+const ModuleTracker={
+  isRunning:false,isPaused:false,
+  pts:[],bgBuffer:[],   // bgBuffer: 백그라운드 중 수집된 포인트
+  wId:null,
+  startTime:null,pauseStart:null,totalPausedMs:0,
+  timer:null,dist:0,lastPt:null,
+
+  getActiveSec(){
+    if(!this.startTime)return 0;
+    const now=Date.now();
+    const paused=this.totalPausedMs+(this.isPaused&&this.pauseStart?now-this.pauseStart.getTime():0);
+    return Math.max(0,Math.floor((now-this.startTime.getTime()-paused)/1000));
+  },
+
+  fmt(sec){
+    const h=Math.floor(sec/3600),m=Math.floor((sec%3600)/60),s=sec%60;
+    return h>0?`${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`
+              :`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  },
+
+  _haversine(a,b){
+    const R=6371000,toR=Math.PI/180;
+    const dLat=(b.lat-a.lat)*toR,dLng=(b.lng-a.lng)*toR;
+    const x=Math.sin(dLat/2)**2+Math.cos(a.lat*toR)*Math.cos(b.lat*toR)*Math.sin(dLng/2)**2;
+    return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+  },
+
+  _cleanup(){
+    clearInterval(this.timer);
+    if(this.wId!==null){navigator.geolocation.clearWatch(this.wId);this.wId=null;}
+    this.isRunning=false;this.isPaused=false;this.timer=null;
+  },
+
+  /* ✅ 백그라운드 버퍼 → 지도 반영 */
+  flushBgBuffer(){
+    if(!this.bgBuffer.length)return;
+    this.bgBuffer.forEach(pt=>{
+      ModuleMap.addPt([pt.lat,pt.lng]);
+      this.pts.push(pt);
+    });
+    this.bgBuffer=[];
+    // 현위치로 지도 이동
+    if(this.lastPt)ModuleMap.m?.panTo([this.lastPt.lat,this.lastPt.lng]);
+    document.getElementById('sD').innerText=(this.dist/1000).toFixed(2);
+  },
+
+  _onGPS(p){
+    if(this.isPaused)return;
+    if((p.coords.accuracy||999)>50)return; // 정확도 50m 초과 무시
+
+    const pt={
+      lat:p.coords.latitude,lng:p.coords.longitude,
+      alt:Math.round(p.coords.altitude||0),
+      acc:Math.round(p.coords.accuracy||0),
+      time:new Date().toISOString()
+    };
+
+    if(this.lastPt){
+      const d=this._haversine(this.lastPt,pt);
+      const dt=(new Date(pt.time)-new Date(this.lastPt.time))/1000;
+      const spd=dt>0?(d/dt)*3.6:0;
+      // GPS 필터: 2m 이상, 300m 미만, 속도 60km/h 미만
+      if(d>=2&&d<300&&spd<60)this.dist+=d;
+    }
+    this.lastPt=pt;
+
+    if(document.hidden){
+      /* ✅ 백그라운드: 버퍼에만 저장 (지도 DOM 접근 X) */
+      this.bgBuffer.push(pt);
+    } else {
+      /* 포그라운드: 즉시 지도 반영 */
+      ModuleMap.addPt([pt.lat,pt.lng]);
+      this.pts.push(pt);
+      document.getElementById('sD').innerText=(this.dist/1000).toFixed(2);
+      document.getElementById('sA').innerText=pt.alt+'m';
+      ModuleVoice.check(this.dist,document.getElementById('sT').innerText);
+    }
+  },
+
+  start(){
+    document.getElementById('stBtn').style.display='none';
+    document.getElementById('activeBtns').style.display='flex';
+    document.getElementById('saveMenu').style.display='none';
+    document.getElementById('paBtn').style.display='flex';
+    document.getElementById('reBtn').style.display='none';
+
+    this.isRunning=true;this.isPaused=false;
+    this.pts=[];this.bgBuffer=[];
+    this.dist=0;this.lastPt=null;
+    this.startTime=new Date();this.totalPausedMs=0;this.pauseStart=null;
+    ModuleVoice.last=0;
+    ModuleMap.reset();
+
+    const highAcc=(localStorage.getItem('k_gps')||'high')==='high';
+    this.wId=navigator.geolocation.watchPosition(
+      p=>this._onGPS(p),
+      err=>console.warn('GPS:',err.message),
+      {enableHighAccuracy:highAcc,maximumAge:3000,timeout:15000}
+    );
+
+    this.timer=setInterval(()=>{
+      if(this.isPaused)return;
+      const sec=this.getActiveSec();
+      document.getElementById('sT').innerText=this.fmt(sec);
+      if(sec>0)document.getElementById('sS').innerText=((this.dist/1000)/(sec/3600)).toFixed(1);
+    },1000);
+  },
+
+  pause(){
+    this.isPaused=true;this.pauseStart=new Date();
+    document.getElementById('paBtn').style.display='none';
+    document.getElementById('reBtn').style.display='flex';
+    ModuleVoice.speak(ModuleLang.cur==='ko'?'일시정지':'Paused');
+  },
+
+  resume(){
+    if(this.pauseStart){this.totalPausedMs+=Date.now()-this.pauseStart.getTime();this.pauseStart=null;}
+    this.isPaused=false;
+    document.getElementById('reBtn').style.display='none';
+    document.getElementById('paBtn').style.display='flex';
+    ModuleVoice.speak(ModuleLang.cur==='ko'?'재개합니다':'Resumed');
+  },
+
+  stop(){
+    // 백그라운드 버퍼 먼저 병합
+    this.bgBuffer.forEach(pt=>this.pts.push(pt));this.bgBuffer=[];
+
+    const sec=this.getActiveSec();
+    const distKm=(this.dist/1000).toFixed(2);
+    const duration=this.fmt(sec);
+    const avgSpeed=sec>0?((this.dist/1000)/(sec/3600)).toFixed(1):'0.0';
+    const weight=ModuleUser.cur?.weight||65;
+    const met=MET[ModuleUI.act]||5;
+    const calories=Math.round(met*weight*(sec/3600));
+
+    this._cleanup();
+    document.getElementById('bgBanner').classList.remove('show');
+    document.getElementById('activeBtns').style.display='none';
+
+    // 요약 모달
+    document.getElementById('summaryActBadge').textContent=LABEL[ModuleUI.act]||ModuleUI.act;
+    document.getElementById('summaryActBadge').style.background=BADGE[ModuleUI.act]||'#888';
+    document.getElementById('sumDist').innerText=distKm;
+    document.getElementById('sumTime').innerText=duration;
+    document.getElementById('sumCal').innerText=calories;
+    document.getElementById('sumSpeed').innerText=avgSpeed;
+    openModal('summaryModal');
+
+    // 기록 저장
+    const rec={
+      id:Date.now(),
+      date:new Date().toLocaleDateString('ko-KR'),
+      activity:ModuleUI.act,
+      dist:distKm,duration,calories,avgSpeed,
+      pts:this.pts
+    };
+    ModuleUser.pushRecord(rec);
+    ModuleUser.refreshUI();
+    ModuleVoice.speak(ModuleLang.cur==='ko'?`운동 완료! ${distKm}킬로미터, ${calories}칼로리`:`Done! ${distKm}km`);
+  },
+
+  exportFile(type){
+    const allPts=[...this.pts,...this.bgBuffer];
+    this._doExport(type,allPts,new Date().toLocaleDateString('ko-KR'));
+  },
+
+  _doExport(type,pts,dateStr){
+    if(!pts.length){alert('저장할 경로 데이터가 없습니다');return;}
+    let content=type==='gpx'
+      ?`<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="K-Path"><trk><name>K-Path Track</name><trkseg>`
+      :'\ufeffTime,Lat,Lng,Alt,Accuracy\n';
+    pts.forEach(p=>{
+      if(type==='gpx')content+=`<trkpt lat="${p.lat}" lon="${p.lng}"><ele>${p.alt}</ele><time>${p.time}</time></trkpt>`;
+      else content+=`${p.time},${p.lat},${p.lng},${p.alt},${p.acc||''}\n`;
+    });
+    if(type==='gpx')content+=`</trkseg></trk></gpx>`;
+    const blob=new Blob([content],{type:type==='gpx'?'application/gpx+xml':'text/csv'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    const d=dateStr.replace(/\./g,'').replace(/ /g,'');
+    a.download=`KPath/${d}_KPath.${type}`;
+    a.click();
+  }
+};
+
+window.onload=()=>ModuleUI.init();
+</script>
+</body>
+</html>
